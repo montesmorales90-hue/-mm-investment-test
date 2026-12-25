@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>MM Investment (TEST)</title>
+<meta name="theme-color" content="#0B0B0E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MM Investment">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app/styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span id="backSlot"></span>
+    <div class="brand"><span class="logo" aria-hidden="true">MM</span><span>Investment</span></div>
+    <span class="chip test" id="envChip">TEST</span>
+    <span class="sp"></span>
+    <span class="chip" id="syncChip">…</span>
+    <button class="tbtn" id="langBtn" type="button" aria-label="Idioma / Language">EN</button>
+    <button class="tbtn" id="themeBtn" type="button" aria-label="Tema"></button>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Navegación"></nav>
+  <main id="view"><div class="empty">Cargando MM Investment…</div></main>
+</div>
+<div id="layer"></div>
+<noscript>MM Investment necesita JavaScript.</noscript>
+<script src="vendor/supabase-2.121.0.js"></script>
+<script src="app/store.js"></script>
+<script src="app/engine.js"></script>
+<script src="app/reports.js"></script>
+<script src="app/demo.js"></script>
+<script src="app/app.js"></script>
+<script src="app/pwa.js"></script>
+</body>
+</html>

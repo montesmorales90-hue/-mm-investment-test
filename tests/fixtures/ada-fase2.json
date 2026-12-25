@@ -1,0 +1,133 @@
+{
+  "_nota": "Cuenta FICTICIA de la prueba práctica de la Fase 2 (25 dic 2026). No son datos reales de nadie. Reserva de ADA = $50 aportaciones + $25 PEPE + $25 ventas de ADA = $100.",
+  "today": "2026-12-25",
+  "assets": [
+    {
+      "id": "ADA",
+      "symbol": "ADA",
+      "name": "Cardano",
+      "kind": "accumulation",
+      "goal": 2000,
+      "goalYear": 2027
+    },
+    {
+      "id": "BTC",
+      "symbol": "BTC",
+      "name": "Bitcoin",
+      "kind": "accumulation",
+      "goal": 0.01
+    },
+    {
+      "id": "PEPE",
+      "symbol": "PEPE",
+      "name": "Pepe",
+      "kind": "speculative"
+    }
+  ],
+  "plans": [
+    {
+      "id": "ficticio",
+      "year": 2026,
+      "start": "2026-11-27",
+      "end": "2026-12-31",
+      "weeklyBudget": 100,
+      "alloc": {
+        "ADA": 10,
+        "BTC": 30,
+        "ETH": 25,
+        "SOL": 15,
+        "XRP": 10,
+        "USDT": 10
+      },
+      "pendingApproval": [
+        "tiers",
+        "distribution",
+        "reserve"
+      ],
+      "note": "Plan ficticio de prueba: ADA $10/semana para que 5 semanas den $50."
+    }
+  ],
+  "distributions": [
+    {
+      "id": "dist-pepe-1",
+      "strategy": "pepe",
+      "date": "2026-12-10",
+      "parts": {
+        "ADA": 25
+      },
+      "status": "confirmed",
+      "note": "Ganancia ficticia de PEPE asignada a ADA"
+    }
+  ],
+  "txns": [
+    {
+      "id": "f-open-usd",
+      "type": "opening",
+      "asset": "USDT",
+      "qty": 400,
+      "total": 400,
+      "date": "2026-11-20",
+      "status": "confirmed",
+      "source": "ficticio",
+      "createdAt": "2026-11-20T00:00:01Z"
+    },
+    {
+      "id": "f-open-ada",
+      "type": "opening",
+      "asset": "ADA",
+      "qty": 1000,
+      "total": 400,
+      "costEstimated": true,
+      "date": "2026-11-20",
+      "status": "confirmed",
+      "source": "ficticio",
+      "createdAt": "2026-11-20T00:00:02Z"
+    },
+    {
+      "id": "f-open-btc",
+      "type": "opening",
+      "asset": "BTC",
+      "qty": 0.001,
+      "total": 90,
+      "costEstimated": true,
+      "date": "2026-11-20",
+      "status": "confirmed",
+      "source": "ficticio",
+      "createdAt": "2026-11-20T00:00:03Z"
+    },
+    {
+      "id": "f-sell-ada",
+      "type": "sell",
+      "asset": "ADA",
+      "qty": 50,
+      "price": 0.5,
+      "total": 25,
+      "fee": 0,
+      "date": "2026-12-12",
+      "time": "10:00:00",
+      "status": "confirmed",
+      "source": "ficticio",
+      "evidence": {
+        "source": "Venta ficticia de prueba"
+      },
+      "createdAt": "2026-12-12T10:00:00Z"
+    }
+  ],
+  "prices": {
+    "ADA": {
+      "price": 0.5,
+      "updatedAt": "2026-12-25T11:37:00Z",
+      "source": "ficticio"
+    },
+    "BTC": {
+      "price": 95000,
+      "updatedAt": "2026-12-25T11:37:00Z",
+      "source": "ficticio"
+    },
+    "PEPE": {
+      "price": 4e-06,
+      "updatedAt": "2026-12-25T11:37:00Z",
+      "source": "ficticio"
+    }
+  }
+}

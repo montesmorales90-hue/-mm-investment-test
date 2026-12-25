@@ -1,0 +1,1 @@
+{ "name": "mm-investment-test-tools", "private": true, "description": "Solo para pruebas en navegador: capturas (shots2.js), simulador (simcheck.js) y recorrido con Supabase simulado (e2e-supabase-mock.js).", "dependencies": { "@sparticuz/chromium": "131.0.1", "puppeteer-core": "23.11.1" } }

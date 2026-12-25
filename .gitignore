@@ -1,0 +1,12 @@
+# Nunca subir datos financieros, respaldos ni claves
+node_modules/
+*.respaldo.json
+*respaldo*.json
+mm-investment-respaldo-*.json
+importacion/
+privado/
+.env
+.env.*
+*.key
+supabase/.temp/
+/tmp/
