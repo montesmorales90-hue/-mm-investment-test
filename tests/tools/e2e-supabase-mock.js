@@ -68,6 +68,13 @@ server.listen(0, '127.0.0.1', async () => {
   ok(/Importados 0 documentos/.test(await pg.$eval('#mmsOut', e => e.textContent)), 'importar otra vez no duplica');
   const lsKeys = await pg.evaluate(() => Object.keys(localStorage)); ok(!lsKeys.includes('mmi.local.v1'), 'los datos financieros no se guardan en el aparato (solo en Supabase): ' + lsKeys.join(','));
   const srvRows = await pg.evaluate(() => Object.values(window.__fakeServer.rows).filter(r => r.owner !== 'uid-dueno').length); ok(srvRows === 0, 'ninguna fila con otro dueño');
+  /* 0.9.6 · Diseño A: periodos de la gráfica de valor (solo datos reales; sin historial → aviso) y cifras con gráficos en la ficha */
+  { await pg.evaluate(() => location.hash = 'inicio'); await sleep(500);
+    ok(!!(await pg.$('.hero [data-act="vper"][aria-pressed="true"]')), 'Inicio tiene los periodos de la gráfica de valor');
+    for (const k of ['7D', 'Y', '1M']) { await pg.$eval('[data-act="vper"][data-v="' + k + '"]', e => e.click()); await sleep(250); ok(await pg.$eval('[data-act="vper"][data-v="' + k + '"]', e => e.getAttribute('aria-pressed') === 'true'), 'periodo ' + k + ' seleccionado'); ok(!!(await pg.$('svg.vchart, .vchart.empty')), 'periodo ' + k + ': gráfica real o aviso de sin historial'); }
+    await pg.$eval('[data-act="vper"][data-v="Y"]', e => e.click()); await sleep(300); await shot('17-grafica-anio'); await pg.$eval('[data-act="vper"][data-v="1M"]', e => e.click()); await sleep(200);
+    ok(!!(await pg.$('.ringcard')) && !!(await pg.$('.barscard')) && !!(await pg.$('.shortcuts')), 'Inicio: anillo de reparto, barras invertido/valor y accesos');
+    await pg.evaluate(() => location.hash = 'coin-ADA'); await sleep(600); ok(!!(await pg.$('.coinviz .cvs')), 'ficha de moneda: cifras con gráficos'); }
   /* 0.9.5 · Pendientes de Claude: pegar un bloque MMI1, revisar y registrar con la sesión del propietario; no repite; bloque alterado se rechaza */
   { const E = require(path.join(root, 'app', 'engine.js'));
     const blk = E.mmi1Build([{ tipo: 'deposito', fecha: '2027-01-02', moneda: 'USDT', cantidad: 61.07, total: 65, comision: 0.93, pago: 'tarjeta', orden: 'E2E-DEP-1', nota: 'Compra semanal' }, { tipo: 'compra', fecha: '2027-01-02', moneda: 'ADA', cantidad: 25, total: 10, comision: 0.04, pago: 'usdt', orden: 'E2E-BUY-1' }], { week: '2027-01-02' });
