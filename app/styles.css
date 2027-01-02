@@ -241,3 +241,6 @@ nav.tabs a{color:#7A7A85!important;background:transparent!important}nav.tabs a[a
 .mmgate .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-bottom:8px}
 .mmgate h1{font-size:26px}.mmgate p{margin:0}.mmgate .btn{width:100%;min-height:48px}.mmgate .btn.sm{width:auto;min-height:38px;justify-self:start}
 .mmgate label.f input{width:100%;font-size:16px}
+
+/* 0.9.2 · Inicio: cuatro recuadros (invertido desde siempre, costo de tus monedas, liquidez, no realizada) */
+.tiles3.tiles4{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.blue{background:#2563EB}
