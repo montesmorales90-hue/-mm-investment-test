@@ -444,6 +444,16 @@
   function liveList(list) { const arr = Array.isArray(list) ? list : Object.values(list || {}); return arr.filter(x => x && x.status !== 'reversed' && x.status !== 'pending' && !x.voided); }
 
   /* Reparte un beneficio en partes exactas (centavos). El residuo va a la parte mayor. */
+  /* Reparto al centavo por restos mayores: cada parte = floor(monto × peso) y los centavos sobrantes van a los restos más grandes. La suma es exacta. */
+  function splitExact(amount, weights) {
+    const keys = Object.keys(weights).filter(k => n(weights[k]) > 0).sort(); const tot = keys.reduce((s, k) => s + n(weights[k]), 0);
+    const cents = Math.round(n(amount) * 100); const out = {}; if (!keys.length || tot <= 0 || cents <= 0) return out;
+    const raw = keys.map(k => ({ k, v: cents * n(weights[k]) / tot })); let used = 0; raw.forEach(r => { out[r.k] = Math.floor(r.v + 1e-9); used += out[r.k]; });
+    raw.sort((a, b) => (b.v - Math.floor(b.v + 1e-9)) - (a.v - Math.floor(a.v + 1e-9)) || n(weights[b.k]) - n(weights[a.k]) || (a.k < b.k ? -1 : 1));
+    for (let i = 0; used < cents; i = (i + 1) % raw.length) { out[raw[i].k]++; used++; }
+    for (const k in out) out[k] = out[k] / 100; return out;
+  }
+  function reserveMode(plan) { return plan && (plan.reserveMode === 'cash' || plan.reserveMode === 'weekly') ? plan.reserveMode : (plan && plan.openingDate ? 'cash' : 'weekly'); }
   function splitCents(amount, weights) {
     const keys = Object.keys(weights).filter(k => n(weights[k]) > 0); const tot = keys.reduce((s, k) => s + n(weights[k]), 0);
     const cents = Math.round(n(amount) * 100); const out = {}; if (!keys.length || tot <= 0 || cents <= 0) return out;
@@ -475,12 +485,31 @@
     acc.forEach(a => R(String(a.symbol).toUpperCase()));
     const plans = plansList(state); let resStart = null;
     for (const p of plans) for (const s in planAlloc(p)) if (isUSD(s)) { R(s).cashReserve = true; }
+    const cashPlans = []; let kept = 0, keptPct = 0; const keptMoves = [];
     for (const p of plans) {
       if (p.autoAllocate === false) continue;
       const al = planAlloc(p); const ws = weeksStarted(p, today); const { start, end } = planRange(p);
       if (!resStart || start < resStart) resStart = start;
+      const cashMode = reserveMode(p) === 'cash'; if (cashMode) cashPlans.push(p);
       for (const s in al) { if (!out[s]) continue; if (today >= start && today <= end) out[s].weekly = al[s];
+        if (cashMode) continue; /* modo «todo el USDT»: no se asignan semanas virtuales, se reparte el efectivo real */
         for (const w of ws) { out[s].allocTotal += al[s]; out[s].moves.push({ date: w, kind: 'allocation', amount: al[s], ref: 'plan-' + p.year }); } }
+    }
+    /* 0.9.3 · Modo «todo el USDT» (decisión del propietario, 2-ene-2027): el USDT que había al empezar el plan y cada aportación
+       posterior en USD/USDT se reparten entre las reservas con los porcentajes del plan (al centavo, sin sobrante). */
+    if (cashPlans.length) {
+      cashPlans.sort((a, b) => planRange(a).start < planRange(b).start ? -1 : 1);
+      const first = cashPlans[0], fStart = planRange(first).start;
+      const planOn = d => { let hit = null; for (const p of cashPlans) { const r = planRange(p); if (d >= r.start && d <= r.end) return p; if (r.start <= d) hit = p; } return hit || first; };
+      /* Regla del plan (decisión del propietario, 2-ene-2027): el reservePct del plan (30 %) de cada entrada de USDT queda guardado sin tocar; solo el resto se reparte. */
+      const spread = (amount, p, date, kind, ref) => { if (!(Math.abs(amount) > 0.004)) return; const w = {}; const al = planAlloc(p); for (const k in al) if (out[k] && al[k] > 0) w[k] = al[k];
+        const sg = amount < 0 ? -1 : 1; const cents = Math.round(Math.abs(amount) * 100); const pct = Math.min(100, Math.max(0, n(p.reservePct))); if (pct > keptPct) keptPct = pct;
+        const keepC = Math.round(cents * pct / 100); if (keepC) { kept += sg * keepC / 100; keptMoves.push({ date, kind, amount: r2(sg * keepC / 100), ref, pct }); }
+        const parts = splitExact((cents - keepC) / 100, w); for (const k in parts) { out[k].allocTotal += sg * parts[k]; out[k].moves.push({ date, kind, amount: r2(sg * parts[k]), ref }); } };
+      if (today >= fStart) spread(compute(state, { until: addDays(fStart, -1) }).cash, first, fStart, 'opening_cash', 'plan-' + first.year);
+      for (const t of effective(state.txns || [])) { const d = day(t.date); if (d < fStart || d > today) continue; const sym = String(t.asset || 'USD').toUpperCase(); const q = n(t.qty), tot = n(t.total), fee = n(t.fee);
+        if (t.type === 'deposit') spread(isUSD(sym) && q > 0 && tot > 0 ? q : tot - fee, planOn(d), d, 'contribution', t.id);
+        else if (t.type === 'withdraw' && isUSD(sym)) spread(-(tot + fee), planOn(d), d, 'withdrawal', t.id); }
     }
     for (const d of liveList(state.distributions)) { if (day(d.date) > today) continue; /* Fase 2: lo futuro no cuenta en la reserva a una fecha */
       const kind = String(d.strategy || '').toLowerCase() === 'pepe' ? 'pepe_profit' : 'strategy_profit';
@@ -501,7 +530,7 @@
     for (const s in out) { const o = out[s]; o.balance = r2(o.allocTotal + o.pepeTotal + o.stratTotal + o.salesTotal + o.adjust - o.usedBuys - o.fees);
       const spent = o.usedBuys + o.fees; o.unusedContrib = r2(Math.max(0, Math.min(o.balance, o.allocTotal + o.adjust - spent))); o.fromProfits = r2(Math.max(0, o.balance - o.unusedContrib)); o.capitalUsed = r2(o.usedBuys);
       o.moves.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); total += Math.max(0, o.balance); }
-    return { byAsset: out, total: r2(total), start: resStart };
+    return { byAsset: out, total: r2(total), start: resStart, kept: r2(kept), keptPct, keptMoves };
   }
 
   /* Capital autorizado: depende del último análisis (comprar/esperar/suspender) y de la configuración del activo. */
@@ -554,7 +583,7 @@
     const c = compute(state); const R = reserves(state, today); const exp = expansionFund(state);
     const strats = (Array.isArray(state.strategies) ? state.strategies : Object.values(state.strategies || {})).filter(s => s && !s.archived);
     let stratCash = 0; for (const s of strats) stratCash += Math.max(0, strategyStats(state, s, today).available);
-    const assigned = R.total + exp + stratCash; return { cash: c.cash, reserves: R.total, expansion: exp, strategies: stratCash, assigned, unassigned: c.cash - assigned, over: assigned > c.cash + 0.005 };
+    const kept = R.kept || 0; const assigned = R.total + kept + exp + stratCash; return { cash: c.cash, reserves: R.total, kept, keptPct: R.keptPct || 0, expansion: exp, strategies: stratCash, assigned, unassigned: c.cash - assigned, over: assigned > c.cash + 0.005 };
   }
 
   /* ---------- Simulador (no escribe nada) ---------- */
@@ -664,6 +693,6 @@
     ];
     return { goal, rows: rows.map(r => Object.assign(r, { pct: pct(r.value) })) };
   }
-  const API = { compute, ledger, timeline, planProgress, audit, validate, fingerprint, museKey, importKey, toCSV, fromCSV, effective, reversedSet, txTotal, fnv, localDay, addDays, diffDays, TYPES, CSV_HEAD, planAlloc, splitCents, normDate, tranches, distributeProfit, reserves, latestAnalysis, authorized, strategyStats, expansionFund, liquidity, simulate, liveList, processInbox, MUSE_TYPES, findHeaderRow, isUSD, latestSnapshot, reconcileSnapshot, goalStatus, journal, baseSummary, goalIndicators, coinSummary };
+  const API = { splitExact, reserveMode, compute, ledger, timeline, planProgress, audit, validate, fingerprint, museKey, importKey, toCSV, fromCSV, effective, reversedSet, txTotal, fnv, localDay, addDays, diffDays, TYPES, CSV_HEAD, planAlloc, splitCents, normDate, tranches, distributeProfit, reserves, latestAnalysis, authorized, strategyStats, expansionFund, liquidity, simulate, liveList, processInbox, MUSE_TYPES, findHeaderRow, isUSD, latestSnapshot, reconcileSnapshot, goalStatus, journal, baseSummary, goalIndicators, coinSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MMEngine = API;
 })(typeof self !== 'undefined' ? self : this);
