@@ -16,7 +16,12 @@ for (const f of files) {
   const rel = path.relative(root, f); if (/\.(png|ico)$/.test(f) || rel === path.join('tests', 'no-secrets.test.js')) continue;
   /* Valores de ejemplo de las pruebas (no son reales) */
   const t = fs.readFileSync(f, 'utf8').replace(/abcdefghijklmnopqrst/g, 'PROYECTO-EJEMPLO').replace(/sb_secret_abcdefghijklmnop/g, 'SECRETA-EJEMPLO');
-  for (const [re, why] of rules) { if (why === 'respaldo exportado de la app' && rel.startsWith('tests' + path.sep)) continue; if (re.test(t)) bad.push(rel + ': ' + why); }
+  const isCfg = rel === path.join('app', 'config.js');
+  if (isCfg) { /* app/config.js puede llevar la URL y la clave PÚBLICA, nunca una secreta */
+    if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(t)) bad.push(rel + ': clave secreta de Supabase');
+    for (const m of t.match(/eyJ[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+/g) || []) { let role = ''; try { role = JSON.parse(Buffer.from(m.split('.')[1], 'base64url').toString()).role; } catch (e) { role = '?'; } if (role !== 'anon') bad.push(rel + ': token con rol ' + role + ' (solo se admite anon)'); }
+  }
+  for (const [re, why] of rules) { if (why === 'respaldo exportado de la app' && rel.startsWith('tests' + path.sep)) continue; if (isCfg && /token JWT|clave pública|URL real/.test(why)) continue; if (re.test(t)) bad.push(rel + ': ' + why); }
   if (/respaldo.*\.json$|backup.*\.json$/i.test(rel)) bad.push(rel + ': archivo de respaldo');
 }
 if (bad.length) { console.log('PROBLEMAS:\n' + bad.join('\n')); process.exit(1); }

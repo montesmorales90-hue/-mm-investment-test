@@ -1,6 +1,6 @@
 # MM Investment (TEST) · GitHub Pages + Supabase
 
-App privada (PWA) para llevar inversiones. Esta versión 0.9.0 TEST es la misma app de la página TEST 0.8.0 (diseño C, Base 2027, simulador, journal, PEPE), con los datos guardados en **tu propio Supabase**, con entrada obligatoria y Row Level Security.
+App privada (PWA) para llevar inversiones. Esta versión 0.9.1 TEST es la misma app de la página TEST 0.8.0 (diseño C, Base 2027, simulador, journal, PEPE), con los datos guardados en **tu propio Supabase**, con entrada obligatoria y Row Level Security.
 
 **Este repositorio es público y no contiene ninguna información financiera, correo, contraseña ni clave.** Los datos se cargan después, desde tu aparato, a tu base privada.
 
@@ -10,7 +10,8 @@ App privada (PWA) para llevar inversiones. Esta versión 0.9.0 TEST es la misma 
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js`, `icons/` | La app instalable (PWA). El service worker solo guarda en caché los archivos de la app, nunca datos. |
 | `app/app.js`, `app/engine.js`, `app/reports.js`, `app/demo.js`, `app/styles.css` | La app y el motor de cálculo, sin cambios de lógica respecto a TEST 0.8.0. |
-| `app/store.js` | Conexión con Supabase: pantalla Conectar, entrada por código al correo, sincronización, comprobación de seguridad e importación. |
+| `app/config.js` | URL del proyecto y clave pública (opcional; nunca la secreta). |
+| `app/store.js` | Conexión con Supabase: pantalla Conectar, entrada con contraseña o código al correo, sincronización, comprobación de seguridad e importación. |
 | `app/pwa.js` | Registra el service worker. |
 | `vendor/` | Copias locales (sin CDN externos) que se sacan de npm al crear el repositorio: `vendor/supabase-2.121.0.js` = `@supabase/supabase-js@2.121.0` → `dist/umd/supabase.js` (SHA-256 `4ec3b7e87b1e41c3b11e62ff3a5a066bb8f35cc18a9f06ea97e03ed58952b782`) y `vendor/xlsx-0.18.5.full.min.js` = `xlsx@0.18.5` → `dist/xlsx.full.min.js` (SHA-256 `c9506197caf809a075b6dee1da0d36fb19da7158ffe8a88e7b0c96c5d8623c99`), cada una con su `LICENSE`. |
 | `supabase/schema.sql` | Tablas, RLS, funciones. Se pega en el SQL Editor. |
@@ -61,13 +62,23 @@ App privada (PWA) para llevar inversiones. Esta versión 0.9.0 TEST es la misma 
 
 Si importas dos veces, no se duplica nada. Si ya hay un documento con otro contenido, la importación se detiene y no sobrescribe.
 
+## Entrar sin volver a escribir la URL y la clave (0.9.1)
+
+En iPhone, el ícono de la pantalla de inicio y Safari no comparten lo que guardan, y el enlace del correo siempre abre Safari. Por eso el ícono volvía a pedir la URL, la clave y la entrada. Desde 0.9.1:
+
+1. **URL y clave pública fijas** en `app/config.js` (`supabaseUrl`, `supabaseKey`). Son públicas por diseño: sin el usuario y la contraseña del propietario no leen nada (RLS y lista de autorizados). La app **rechaza** una clave secreta ahí y vuelve a la pantalla Conectar. Si se dejan vacías, la pantalla Conectar las pide una sola vez en cada aparato.
+2. **Entrar con correo y contraseña** dentro del ícono (`signInWithPassword`), sin salir a Safari. La sesión queda guardada y se renueva sola. El código o enlace por correo sigue como opción secundaria. Nadie puede crear cuenta desde la app.
+3. **Crear la contraseña desde la app**: entrar una vez en Safari con el enlace del correo y, en Más → Importar y exportar → *Contraseña de la app*, escribirla dos veces (mínimo 10 caracteres). Si llega un enlace de «restablecer contraseña» de Supabase, la app también muestra la pantalla para ponerla.
+4. Sin internet, la app muestra «Reintentar» en vez de olvidar el proyecto o cerrar la sesión.
+
 ## Probar sin cuenta (desarrollo)
 
 ```bash
 npm install
-npm test                 # motor (350), simulador (14), capa de datos (59), RLS en Postgres (27)
+npm test                 # motor (350), simulador (14), capa de datos (71), RLS en Postgres (27)
 node tests/no-secrets.test.js
-npm run test:browser     # recorrido completo en Chromium con Supabase simulado (24 pasos)
+npm run test:browser     # recorrido completo en Chromium con Supabase simulado (32 pasos)
+node tests/tools/e2e-config.js /tmp/cfg   # app/config.js: fija, vacía y con clave secreta (5)
 ```
 
 ## Pendiente o por decidir

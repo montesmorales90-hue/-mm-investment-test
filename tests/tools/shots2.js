@@ -4,7 +4,7 @@ const fs = require('fs'); const path = require('path'); const chromium = require
 const [dir, out, ds, theme, pre = ''] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
 let html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '').replace('<link rel="stylesheet" href="app/styles.css">', () => '<style>' + fs.readFileSync(path.join(dir, 'app', 'styles.css'), 'utf8') + '</style>')
-  .replace(/<script src="(vendor\/supabase[^"]*|app\/store\.js|app\/pwa\.js)"><\/script>/g, '');
+  .replace(/<script src="(vendor\/supabase[^"]*|app\/config\.js|app\/store\.js|app\/pwa\.js)"><\/script>/g, '');
 const store = {};
 if (ds === 'base') {
   if (!process.env.MMI_BASE_DOCS) { console.log('Falta MMI_BASE_DOCS (datos privados fuera del repositorio)'); process.exit(2); }

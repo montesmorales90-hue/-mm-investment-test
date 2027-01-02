@@ -2,7 +2,8 @@
    - No hay ninguna URL de proyecto, clave ni correo en este archivo: el propietario escribe la URL y la clave PÚBLICA
      (anon / publishable) en su propio aparato, y se guardan solo en ese aparato.
    - Se rechazan las claves secretas (service_role / sb_secret_): nunca deben estar en el navegador.
-   - Entrada obligatoria con código o enlace enviado al correo, solo para usuarios ya creados y autorizados (lista mmi_allowed).
+   - La URL y la clave pública pueden ir fijas en app/config.js (no son secretas: RLS protege los datos); si faltan, la pantalla Conectar las pide una vez.
+   - Entrada obligatoria con correo y contraseña (dentro de la app instalada) o con código/enlace al correo, solo para usuarios ya creados y autorizados (lista mmi_allowed).
    - Los datos viven en la tabla mmi_docs, protegida con Row Level Security: cada fila pertenece a auth.uid().
    - La app nunca borra filas: la tabla no permite DELETE a los usuarios.
    Expone self.MMStore con la misma interfaz mínima que usaba la base de la página TEST:
@@ -81,6 +82,20 @@
     if (docs.length > MAX_IMPORT_DOCS) throw err('too_many', 'El respaldo trae demasiados documentos');
     const counts = {}; docs.forEach(d => counts[d.src] = (counts[d.src] || 0) + 1);
     return { docs, skipped, counts, exportedAt: j.exportedAt || null, version: j.version || null, fingerprint: fnv(docs.map(d => d.path + ':' + d.fp).sort().join('|')) };
+  }
+  /* Decide qué configuración usar: primero app/config.js, luego la guardada en el aparato. Una clave secreta en config.js se rechaza. */
+  function resolveConfig(fileCfg, localCfg) {
+    let fileError = null;
+    if (fileCfg && (String(fileCfg.supabaseUrl || '').trim() || String(fileCfg.supabaseKey || '').trim())) {
+      const v = validateConfig(fileCfg.supabaseUrl, fileCfg.supabaseKey); if (v.ok) return { cfg: v, source: 'file', fileError: null }; fileError = v.code;
+    }
+    const l = localCfg && validateConfig(localCfg.url, localCfg.key); if (l && l.ok) return { cfg: l, source: 'device', fileError };
+    return { cfg: null, source: null, fileError };
+  }
+  /* Reglas de la contraseña nueva: al menos 10 caracteres, iguales las dos veces, sin espacios al principio o al final. */
+  function checkNewPassword(p1, p2) {
+    p1 = String(p1 || ''); p2 = String(p2 || '');
+    if (p1.length < 10) return 'pw_short'; if (p1 !== p1.trim()) return 'pw_spaces'; if (p1 !== p2) return 'pw_mismatch'; return null;
   }
   /* Evalúa el resultado de la comprobación de seguridad. */
   function summarizeChecks(results) { const failed = results.filter(r => !r.ok); return { passed: results.length > 0 && !failed.length, failed: failed.map(r => r.id), total: results.length }; }
@@ -209,7 +224,10 @@
       url: 'URL del proyecto', key: 'Clave pública (anon / publishable)', connect: 'Conectar', login: 'Entrar', loginP: 'Te enviamos un código de acceso a tu correo. Solo entra un usuario ya creado y autorizado.',
       email: 'Correo', send: 'Enviar código', code: 'Código del correo', verify: 'Entrar con el código', sent: 'Revisa tu correo: llegó un código (y un enlace). Escribe el código aquí; el enlace solo sirve si lo abres en este mismo navegador.',
       changeProj: 'Cambiar de proyecto', notAllowed: 'Este usuario no está autorizado para MM Investment. Se cerró la sesión.', checking: 'Comprobando…', loading: 'Cargando tus datos…',
-      e: { bad_url: 'La URL debe ser https://<proyecto>.supabase.co', bad_key: 'Esa no parece una clave pública de Supabase.', secret_key: 'Esa es una clave SECRETA. Nunca la pongas en la app: usa la clave pública (anon o publishable).', key_other_project: 'La clave es de otro proyecto.', no_schema: 'Falta crear las tablas: corre supabase/schema.sql en el SQL Editor.', denied: 'Acceso denegado.', load_failed: 'No se pudieron leer los datos.', network: 'Sin conexión con Supabase.', otp: 'No se pudo enviar el código. Revisa el correo o espera un minuto.', badcode: 'Código no válido o vencido.' },
+      pw: 'Contraseña', pwLogin: 'Entrar', orCode: 'Entrar con código o enlace al correo', loginPw: 'Entra con tu correo y tu contraseña. Si todavía no tienes contraseña, entra una vez con el enlace del correo en Safari y créala en Más → Importar y exportar.',
+      pwCard: 'Contraseña de la app', pwCardP: 'Con contraseña entras directamente desde el ícono de la pantalla de inicio, sin enlaces de correo. Usa una que no uses en otro sitio (mínimo 10 caracteres).', pwNew: 'Contraseña nueva', pwNew2: 'Repítela', pwSave: 'Guardar contraseña', pwOk: 'Contraseña guardada. Ya puedes entrar con correo y contraseña.', pwSet: 'Crea tu contraseña', pwSetP: 'Abriste el enlace para poner contraseña. Escríbela dos veces.', offline: 'Sin conexión con Supabase. Revisa tu internet.', retry: 'Reintentar',
+      cfgFile: 'Proyecto fijado en la app', cfgDevice: 'Proyecto guardado en este aparato',
+      e: { pw_short: 'La contraseña debe tener al menos 10 caracteres.', pw_spaces: 'Sin espacios al principio o al final.', pw_mismatch: 'Las dos contraseñas no son iguales.', pw_bad: 'Correo o contraseña incorrectos.', pw_save: 'No se pudo guardar la contraseña. Vuelve a entrar con el enlace del correo e inténtalo otra vez.', bad_url: 'La URL debe ser https://<proyecto>.supabase.co', bad_key: 'Esa no parece una clave pública de Supabase.', secret_key: 'Esa es una clave SECRETA. Nunca la pongas en la app: usa la clave pública (anon o publishable).', key_other_project: 'La clave es de otro proyecto.', no_schema: 'Falta crear las tablas: corre supabase/schema.sql en el SQL Editor.', denied: 'Acceso denegado.', load_failed: 'No se pudieron leer los datos.', network: 'Sin conexión con Supabase.', otp: 'No se pudo enviar el código. Revisa el correo o espera un minuto.', badcode: 'Código no válido o vencido.' },
       panel: 'Conexión segura', project: 'Proyecto', account: 'Cuenta', docs: 'Documentos guardados', runCheck: 'Comprobar seguridad', lastCheck: 'Última comprobación', never: 'Todavía no se ha comprobado', passed: 'Aprobada', failed: 'Falló', signOut: 'Cerrar sesión',
       imp: 'Importar respaldo de la página TEST', impP: 'En la página TEST: Más → Datos → Respaldo JSON → Descargar. Luego elige ese archivo aquí. Antes hay que pasar la comprobación de seguridad. No se sobrescribe nada que ya exista con otro contenido.',
       target: 'Destino', tBase: 'Base 2027 (vigente)', tReal: 'Historial del Excel (archivado)', doImport: 'Importar', needCheck: 'Primero pasa la comprobación de seguridad.', impOk: (n, u) => 'Importados ' + n + ' documentos (' + u + ' ya estaban iguales). Verificación: correcta.', impBad: 'La verificación encontró diferencias: no uses estos datos y avisa a Claude.',
@@ -220,7 +238,10 @@
       url: 'Project URL', key: 'Public key (anon / publishable)', connect: 'Connect', login: 'Sign in', loginP: 'We send an access code to your email. Only an existing, authorized user can sign in.',
       email: 'Email', send: 'Send code', code: 'Code from the email', verify: 'Sign in with code', sent: 'Check your email: a code (and a link) arrived. Type the code here; the link only works if opened in this same browser.',
       changeProj: 'Change project', notAllowed: 'This user is not authorized for MM Investment. Signed out.', checking: 'Checking…', loading: 'Loading your data…',
-      e: { bad_url: 'The URL must be https://<project>.supabase.co', bad_key: 'That does not look like a Supabase public key.', secret_key: 'That is a SECRET key. Never put it in the app: use the public key (anon or publishable).', key_other_project: 'The key belongs to another project.', no_schema: 'Tables missing: run supabase/schema.sql in the SQL Editor.', denied: 'Access denied.', load_failed: 'Could not read the data.', network: 'Cannot reach Supabase.', otp: 'Could not send the code. Check the email or wait a minute.', badcode: 'Invalid or expired code.' },
+      pw: 'Password', pwLogin: 'Sign in', orCode: 'Sign in with a code or email link', loginPw: 'Sign in with your email and password. If you have no password yet, sign in once with the email link in Safari and create it in More → Import and export.',
+      pwCard: 'App password', pwCardP: 'With a password you sign in straight from the Home Screen icon, no email links. Use one you do not use elsewhere (at least 10 characters).', pwNew: 'New password', pwNew2: 'Repeat it', pwSave: 'Save password', pwOk: 'Password saved. You can now sign in with email and password.', pwSet: 'Create your password', pwSetP: 'You opened the link to set a password. Type it twice.', offline: 'Cannot reach Supabase. Check your internet.', retry: 'Retry',
+      cfgFile: 'Project fixed in the app', cfgDevice: 'Project saved on this device',
+      e: { pw_short: 'The password must be at least 10 characters.', pw_spaces: 'No spaces at the start or end.', pw_mismatch: 'The two passwords do not match.', pw_bad: 'Wrong email or password.', pw_save: 'Could not save the password. Sign in again with the email link and retry.', bad_url: 'The URL must be https://<project>.supabase.co', bad_key: 'That does not look like a Supabase public key.', secret_key: 'That is a SECRET key. Never put it in the app: use the public key (anon or publishable).', key_other_project: 'The key belongs to another project.', no_schema: 'Tables missing: run supabase/schema.sql in the SQL Editor.', denied: 'Access denied.', load_failed: 'Could not read the data.', network: 'Cannot reach Supabase.', otp: 'Could not send the code. Check the email or wait a minute.', badcode: 'Invalid or expired code.' },
       panel: 'Secure connection', project: 'Project', account: 'Account', docs: 'Saved documents', runCheck: 'Run security check', lastCheck: 'Last check', never: 'Not checked yet', passed: 'Passed', failed: 'Failed', signOut: 'Sign out',
       imp: 'Import backup from the TEST page', impP: 'On the TEST page: More → Data → JSON backup → Download. Then choose that file here. The security check must pass first. Nothing that already exists with different content is overwritten.',
       target: 'Target', tBase: 'Base 2027 (current)', tReal: 'Excel history (archived)', doImport: 'Import', needCheck: 'Run the security check first.', impOk: (n, u) => 'Imported ' + n + ' documents (' + u + ' were already identical). Verification: OK.', impBad: 'Verification found differences: do not use this data and tell Claude.',
@@ -230,8 +251,8 @@
   const lang = () => { try { const p = JSON.parse(localStorage.getItem('mmi.prefs') || '{}'); return p.lang === 'en' ? 'en' : 'es'; } catch (e) { return 'es'; } };
   const L = () => T[lang()];
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const getCfg = () => { try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); const v = c && validateConfig(c.url, c.key); return v && v.ok ? v : null; } catch (e) { return null; } };
-  let client = null, anon = null, store = null, account = null, lastImport = null;
+  const getCfg = () => { let local = null; try { local = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { local = null; } return resolveConfig(root.MMI_CONFIG || null, local); };
+  let client = null, anon = null, store = null, account = null, lastImport = null, cfgSource = null, pwMsg = null;
   const makeClient = (cfg, persist) => root.supabase.createClient(cfg.url, cfg.key, { auth: persist ? { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'mmi-auth' } : { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'mmi-anon-probe' } });
 
   function gate(html) { let g = document.getElementById('mmGate'); if (!g) { g = document.createElement('div'); g.id = 'mmGate'; g.className = 'mmgate'; document.body.appendChild(g); } g.innerHTML = '<div class="mmgate-in"><div class="brand"><span class="logo" aria-hidden="true">MM</span><span>Investment</span><span class="chip test">TEST</span></div>' + html + '</div>'; return g; }
@@ -256,11 +277,21 @@
   function loginScreen(cfg) {
     return new Promise(resolve => {
       const t = L();
-      const g = gate('<h1>' + esc(t.login) + '</h1><p class="mute">' + esc(t.loginP) + '</p><p class="mute" style="font-size:12px">' + esc(t.project) + ': ' + esc(cfg.url.replace('https://', '')) + '</p>' +
-        '<label class="f">' + esc(t.email) + '<input id="mmEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off"></label><button class="btn" id="mmSend" type="button">' + esc(t.send) + '</button>' +
-        '<div id="mmCodeBox" hidden><p class="mute">' + esc(t.sent) + '</p><label class="f">' + esc(t.code) + '<input id="mmCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label><button class="btn" id="mmVerify" type="button">' + esc(t.verify) + '</button></div>' +
-        '<div id="mmMsg"></div><button class="btn ghost sm" id="mmChange" type="button">' + esc(t.changeProj) + '</button>');
+      const g = gate('<h1>' + esc(t.login) + '</h1><p class="mute">' + esc(t.loginPw) + '</p><p class="mute" style="font-size:12px">' + esc(t.project) + ': ' + esc(cfg.url.replace('https://', '')) + '</p>' +
+        '<form id="mmPwForm" style="display:grid;gap:12px;margin:0" novalidate><label class="f">' + esc(t.email) + '<input id="mmEmail" name="username" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"></label>' +
+        '<label class="f">' + esc(t.pw) + '<input id="mmPw" name="password" type="password" autocomplete="current-password"></label><button class="btn" id="mmPwGo" type="submit">' + esc(t.pwLogin) + '</button></form>' +
+        '<details id="mmOtp"><summary class="mute" style="cursor:pointer;padding:6px 0">' + esc(t.orCode) + '</summary><p class="mute" style="font-size:13px">' + esc(t.loginP) + '</p><button class="btn ghost" id="mmSend" type="button">' + esc(t.send) + '</button>' +
+        '<div id="mmCodeBox" hidden><p class="mute">' + esc(t.sent) + '</p><label class="f">' + esc(t.code) + '<input id="mmCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label><button class="btn" id="mmVerify" type="button">' + esc(t.verify) + '</button></div></details>' +
+        '<div id="mmMsg"></div>' + (cfgSource === 'device' ? '<button class="btn ghost sm" id="mmChange" type="button">' + esc(t.changeProj) + '</button>' : ''));
       const m = g.querySelector('#mmMsg');
+      g.querySelector('#mmPwForm').onsubmit = async ev => {
+        ev.preventDefault(); const email = g.querySelector('#mmEmail').value.trim().toLowerCase(); const password = g.querySelector('#mmPw').value;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !password) { m.innerHTML = msg('pw_bad'); return; }
+        m.innerHTML = '<p class="mute">' + esc(t.checking) + '</p>';
+        let r; try { r = await client.auth.signInWithPassword({ email, password }); } catch (e) { r = { error: e }; }
+        if (r.error || !r.data || !r.data.session) { m.innerHTML = msg(r.error && isNet(r.error) ? 'network' : 'pw_bad'); g.querySelector('#mmPw').value = ''; return; }
+        resolve(r.data.session);
+      };
       g.querySelector('#mmSend').onclick = async () => {
         const email = g.querySelector('#mmEmail').value.trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { m.innerHTML = msg('otp'); return; }
         m.innerHTML = '<p class="mute">' + esc(t.checking) + '</p>';
@@ -272,28 +303,47 @@
         const r = await client.auth.verifyOtp({ email: g.dataset.email, token, type: 'email' });
         if (r.error || !r.data || !r.data.session) { m.innerHTML = msg('badcode'); return; } resolve(r.data.session);
       };
-      g.querySelector('#mmChange').onclick = () => { localStorage.removeItem(CFG_KEY); location.reload(); };
+      const ch = g.querySelector('#mmChange'); if (ch) ch.onclick = () => { localStorage.removeItem(CFG_KEY); location.reload(); };
     });
   }
+  /* Pantalla para poner contraseña al llegar desde el correo de recuperación (evento PASSWORD_RECOVERY). */
+  function setPasswordScreen() {
+    return new Promise(resolve => {
+      const t = L();
+      const g = gate('<h1>' + esc(t.pwSet) + '</h1><p class="mute">' + esc(t.pwSetP) + '</p><form id="mmSetForm" style="display:grid;gap:12px;margin:0" novalidate><input type="email" name="username" autocomplete="username" value="' + esc(account && account.email || '') + '" hidden>' +
+        '<label class="f">' + esc(t.pwNew) + '<input id="mmNew1" type="password" autocomplete="new-password"></label><label class="f">' + esc(t.pwNew2) + '<input id="mmNew2" type="password" autocomplete="new-password"></label><div id="mmMsg"></div><button class="btn" type="submit">' + esc(t.pwSave) + '</button></form>');
+      g.querySelector('#mmSetForm').onsubmit = async ev => { ev.preventDefault(); const code = await savePassword(g.querySelector('#mmNew1').value, g.querySelector('#mmNew2').value); if (code) { g.querySelector('#mmMsg').innerHTML = msg(code); return; } resolve(); };
+    });
+  }
+  async function savePassword(p1, p2) {
+    const code = checkNewPassword(p1, p2); if (code) return code;
+    let r; try { r = await client.auth.updateUser({ password: p1 }); } catch (e) { r = { error: e }; }
+    return r && r.error ? 'pw_save' : null;
+  }
+  function offlineScreen() { return new Promise(resolve => { const t = L(); const g = gate('<p>' + esc(t.offline) + '</p><button class="btn" id="mmRetry" type="button">' + esc(t.retry) + '</button>'); g.querySelector('#mmRetry').onclick = () => resolve(); }); }
+  const isNet = e => !!e && /fetch|network|Failed|timeout/i.test(String(e.message || e));
 
   async function ready() {
     if (!root.supabase || !root.supabase.createClient) throw err('no_library', 'Falta vendor/supabase.js');
-    let cfg = getCfg(), problem = null;
+    let rc = getCfg(), cfg = rc.cfg, problem = rc.fileError; cfgSource = rc.source; let recovering = false;
     for (;;) {
-      if (!cfg) cfg = await connectScreen(null, problem);
+      if (!cfg) { cfg = await connectScreen(null, problem); cfgSource = 'device'; }
       client = makeClient(cfg, true); anon = makeClient(cfg, false);
+      client.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') recovering = true; }); /* enlace «poner contraseña» del correo */
       gate('<p class="mute">' + esc(L().checking) + '</p>');
       /* Comprueba que el esquema existe sin necesitar sesión (sin sesión debe fallar por permisos, no por tabla inexistente). */
-      const probe = await anon.from(TABLE).select('path').limit(1);
-      if (probe.error && (probe.error.code === 'PGRST205' || probe.error.code === '42P01')) { problem = 'no_schema'; localStorage.removeItem(CFG_KEY); cfg = null; continue; }
-      if (probe.error && !rlsDenied(probe.error) && /fetch|network|Failed/i.test(String(probe.error.message))) { problem = 'network'; cfg = null; continue; }
+      let probe; try { probe = await anon.from(TABLE).select('path').limit(1); } catch (e) { probe = { error: e }; }
+      if (probe.error && (probe.error.code === 'PGRST205' || probe.error.code === '42P01')) { problem = 'no_schema'; if (cfgSource === 'device') localStorage.removeItem(CFG_KEY); cfg = null; continue; }
+      if (probe.error && !rlsDenied(probe.error) && isNet(probe.error)) { await offlineScreen(); continue; } /* sin internet: no se olvida el proyecto */
       break;
     }
     let { data: { session } } = await client.auth.getSession();
     if (!session) session = await loginScreen(cfg);
-    const who = await client.rpc('mmi_whoami');
+    let who;
+    for (;;) { try { who = await client.rpc('mmi_whoami'); } catch (e) { who = { error: e }; } if (who.error && isNet(who.error)) { await offlineScreen(); continue; } break; }
     if (who.error || !who.data || !who.data.allowed) { await client.auth.signOut(); okGate(msg('denied') + '<p>' + esc(L().notAllowed) + '</p>'); throw err('not_allowed', 'not allowed'); }
     account = { email: session.user && session.user.email, uid: session.user.id, project: cfg.url.replace('https://', '') };
+    if (recovering || /type=recovery/.test(location.hash + location.search)) { await setPasswordScreen(); pwMsg = { ok: true, text: L().pwOk }; }
     gate('<p class="mute">' + esc(L().loading) + '</p>');
     store = createStore(client);
     let db; try { db = await store.start(session.user.id); } catch (e) { okGate(msg(e.code || 'load_failed')); throw e; }
@@ -306,9 +356,12 @@
   const lastCheck = () => { try { const c = JSON.parse(localStorage.getItem(CHECK_KEY) || 'null'); return c && account && c.uid === account.uid ? c : null; } catch (e) { return null; } };
   function panelHtml() {
     if (!account) return ''; const t = L(); const c = lastCheck();
-    let h = '<div class="card"><div class="ct">' + esc(t.panel) + '</div><dl class="kv"><dt>' + esc(t.project) + '</dt><dd>' + esc(account.project) + '</dd><dt>' + esc(t.account) + '</dt><dd>' + esc(account.email || '') + '</dd><dt>' + esc(t.docs) + '</dt><dd>' + (store ? store.size : 0) + '</dd><dt>' + esc(t.lastCheck) + '</dt><dd>' + (c ? '<span class="tag ' + (c.passed ? 'pos' : 'neg') + '">' + esc(c.passed ? t.passed : t.failed) + '</span> ' + esc(new Date(c.at).toLocaleString()) : esc(t.never)) + '</dd></dl>';
+    let h = '<div class="card"><div class="ct">' + esc(t.panel) + '</div><dl class="kv"><dt>' + esc(t.project) + '</dt><dd>' + esc(account.project) + '<br><span class="mute" style="font-size:12px">' + esc(cfgSource === 'file' ? t.cfgFile : t.cfgDevice) + '</span></dd><dt>' + esc(t.account) + '</dt><dd>' + esc(account.email || '') + '</dd><dt>' + esc(t.docs) + '</dt><dd>' + (store ? store.size : 0) + '</dd><dt>' + esc(t.lastCheck) + '</dt><dd>' + (c ? '<span class="tag ' + (c.passed ? 'pos' : 'neg') + '">' + esc(c.passed ? t.passed : t.failed) + '</span> ' + esc(new Date(c.at).toLocaleString()) : esc(t.never)) + '</dd></dl>';
     if (c) h += '<div class="list" style="margin-top:8px">' + c.results.map(r => '<div class="item" style="grid-template-columns:22px minmax(0,1fr)"><span class="' + (r.ok ? 'pos' : 'neg') + '">' + (r.ok ? '✓' : '✗') + '</span><span style="font-size:13px">' + esc(t.checks[r.id] || r.id) + '</span></div>').join('') + '</div>';
     h += '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="mms-check">' + esc(t.runCheck) + '</button><button class="btn sm ghost" data-act="mms-signout">' + esc(t.signOut) + '</button></div></div>';
+    h += '<div class="card"><div class="ct">' + esc(t.pwCard) + '</div><p class="mute" style="font-size:12.5px;margin:0 0 8px">' + esc(t.pwCardP) + '</p><form id="mmsPwForm" novalidate><input type="email" name="username" autocomplete="username" value="' + esc(account.email || '') + '" hidden>' +
+      '<label class="f">' + esc(t.pwNew) + '<input id="mmsPw1" type="password" autocomplete="new-password"></label><label class="f">' + esc(t.pwNew2) + '<input id="mmsPw2" type="password" autocomplete="new-password"></label>' +
+      '<div id="mmsPwOut">' + (pwMsg ? '<div class="msg ' + (pwMsg.ok ? 'ok' : 'err') + '">' + esc(pwMsg.text) + '</div>' : '') + '</div><button class="btn sm" type="button" data-act="mms-pw">' + esc(t.pwSave) + '</button></form></div>';
     const ok = c && c.passed && (Date.now() - Date.parse(c.at) < 24 * 3600 * 1000);
     h += '<div class="card"><div class="ct">' + esc(t.imp) + '</div><p class="mute" style="font-size:12.5px;margin:0 0 8px">' + esc(t.impP) + '</p>' + (ok ? '' : '<div class="msg warn" style="margin-bottom:8px">' + esc(t.needCheck) + '</div>') +
       '<label class="f">' + esc(t.target) + '<select id="mmsTarget"><option value="base2027">' + esc(t.tBase) + '</option><option value="real">' + esc(t.tReal) + '</option></select></label><input type="file" id="mmsFile" accept=".json,application/json"' + (ok ? '' : ' disabled') + '><div id="mmsOut">' + (lastImport ? '<div class="msg ' + (lastImport.ok ? 'ok' : 'err') + '">' + esc(lastImport.text) + '</div>' : '') + '</div><button class="btn sm" data-act="mms-import"' + (ok ? '' : ' disabled') + '>' + esc(t.doImport) + '</button></div>';
@@ -316,6 +369,7 @@
   }
   async function handle(act, el, app) {
     const t = L(); const toast = (app && app.toast) || (() => { }); const rerender = (app && app.render) || (() => { });
+    if (act === 'mms-pw') { const p1 = document.getElementById('mmsPw1').value, p2 = document.getElementById('mmsPw2').value; const code = await savePassword(p1, p2); pwMsg = code ? { ok: false, text: t.e[code] } : { ok: true, text: t.pwOk }; toast(pwMsg.text); rerender(); return; }
     if (act === 'mms-signout') { await client.auth.signOut(); location.reload(); return; }
     if (act === 'mms-check') { toast(t.checking); const r = await store.securityCheck(anon); localStorage.setItem(CHECK_KEY, JSON.stringify(r)); toast(r.passed ? t.passed : t.failed); rerender(); return; }
     if (act === 'mms-import') {
@@ -327,7 +381,7 @@
     }
   }
 
-  const API = { validateConfig, splitPath, planImport, summarizeChecks, createStore, fnv, stable, TABLE, SCHEMA_VERSION };
+  const API = { validateConfig, resolveConfig, checkNewPassword, splitPath, planImport, summarizeChecks, createStore, fnv, stable, TABLE, SCHEMA_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MMStore = Object.assign(API, { ready, panelHtml, handle, account: () => account });
 })(typeof self !== 'undefined' ? self : globalThis);

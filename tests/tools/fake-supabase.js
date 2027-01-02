@@ -2,7 +2,7 @@
    Usuario de prueba: dueno@ejemplo.test con código 123456. Otro usuario: intruso@ejemplo.test (existe pero NO está autorizado). */
 (function () {
   const SK = 'fake-supabase-server';
-  const srv = JSON.parse(sessionStorage.getItem(SK) || 'null') || { rows: {}, allowed: ['uid-dueno'], users: { 'dueno@ejemplo.test': 'uid-dueno', 'intruso@ejemplo.test': 'uid-intruso' } };
+  const srv = JSON.parse(sessionStorage.getItem(SK) || 'null') || { rows: {}, allowed: ['uid-dueno'], users: { 'dueno@ejemplo.test': 'uid-dueno', 'intruso@ejemplo.test': 'uid-intruso' }, passwords: { 'intruso@ejemplo.test': 'contraseña-intruso-1' } };
   const save = () => sessionStorage.setItem(SK, JSON.stringify(srv)); const subs = [];
   window.__fakeServer = srv;
   const deny = { code: '42501', message: 'permission denied for table mmi_docs' }, rls = { code: '42501', message: 'new row violates row-level security policy' };
@@ -40,6 +40,8 @@
         getSession: async () => ({ data: { session }, error: null }),
         signInWithOtp: async ({ email, options }) => { window.__otpOptions = options; return srv.users[email] ? { data: {}, error: null } : { data: null, error: { message: 'Signups not allowed for otp' } }; },
         verifyOtp: async ({ email, token }) => token === '123456' && srv.users[email] ? (setS({ access_token: 'fake', user: { id: srv.users[email], email } }), { data: { session }, error: null }) : { data: { session: null }, error: { message: 'Token has expired or is invalid' } },
+        signInWithPassword: async ({ email, password }) => srv.users[email] && srv.passwords[email] && srv.passwords[email] === password ? (setS({ access_token: 'fake', user: { id: srv.users[email], email } }), { data: { session }, error: null }) : { data: { session: null }, error: { message: 'Invalid login credentials' } },
+        updateUser: async ({ password }) => { if (!session) return { data: null, error: { message: 'Auth session missing' } }; srv.passwords[session.user.email] = password; save(); return { data: { user: session.user }, error: null }; },
         signOut: async () => { setS(null); authL.forEach(f => f('SIGNED_OUT')); return { error: null }; },
         onAuthStateChange: f => { authL.push(f); return { data: { subscription: { unsubscribe() { } } } }; }
       }

@@ -9,6 +9,7 @@ const fake = fs.readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
   if (p.startsWith('/vendor/supabase')) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(fake); }
+  if (p === '/app/config.js' && process.env.MMI_E2E_CONFIG) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(process.env.MMI_E2E_CONFIG); }
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
@@ -16,7 +17,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 const F = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'ada-fase2.json'), 'utf8'));
 const byId = (arr, k) => Object.fromEntries(arr.map(x => [x[k || 'id'], x]));
 const backup = { app: 'MM Investment', version: '0.8.0 TEST', exportedAt: '2026-12-25T18:00:00Z', data: { assets: byId(F.assets.map(a => Object.assign({ id: a.symbol }, a)), 'id'), plans: byId(F.plans), distributions: byId(F.distributions), txns: byId(F.txns), prices: Object.fromEntries(Object.entries(F.prices).map(([k, v]) => [k, Object.assign({ id: k }, v)])), config: { app: { id: 'app', dataset: 'base2027' } } } };
-const bfile = path.join(out, 'respaldo-ficticio.json'); fs.writeFileSync(bfile, JSON.stringify(backup));
+const bfile = process.env.MMI_BACKUP || path.join(out, 'respaldo-ficticio.json'); if (!process.env.MMI_BACKUP) fs.writeFileSync(bfile, JSON.stringify(backup));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 server.listen(0, '127.0.0.1', async () => {
   const base = 'http://127.0.0.1:' + server.address().port + '/';
@@ -34,15 +35,20 @@ server.listen(0, '127.0.0.1', async () => {
   ok(/clave SECRETA/.test(await gateText()), 'rechaza la clave service_role'); ok(!(await pg.evaluate(() => localStorage.getItem('mmi.supabase.v1'))), 'no guarda la clave secreta'); await shot('02-clave-secreta-rechazada');
   await typeIn('#mmKey', 'sb_publishable_PRUEBA_publica_123'); await pg.click('#mmGo'); await sleep(500);
   ok(/Entrar/.test(await gateText()), 'pasa a Entrar'); await shot('03-entrar');
+  /* intruso con contraseña válida pero sin autorización */
+  await typeIn('#mmEmail', 'intruso@ejemplo.test'); await typeIn('#mmPw', 'contraseña-intruso-1'); await pg.click('#mmPwGo'); await sleep(700);
+  ok(/no está autorizado/.test(await gateText()), 'intruso con contraseña correcta pero no autorizado: se cierra la sesión'); await pg.click('#mmOk'); await sleep(800);
+  await typeIn('#mmEmail', 'dueno@ejemplo.test'); await typeIn('#mmPw', 'adivinando-123'); await pg.click('#mmPwGo'); await sleep(400);
+  ok(/Correo o contraseña incorrectos/.test(await gateText()), 'contraseña equivocada rechazada'); ok(await pg.$eval('#mmPw', e => e.value === ''), 'borra la contraseña equivocada del campo');
   /* intruso: existe pero no está autorizado */
-  await typeIn('#mmEmail', 'intruso@ejemplo.test'); await pg.click('#mmSend'); await sleep(300); await typeIn('#mmCode', '123456'); await pg.click('#mmVerify'); await sleep(600);
+  await typeIn('#mmEmail', 'intruso@ejemplo.test'); await pg.evaluate(() => { const d = document.getElementById('mmOtp'); if (d) d.open = true; }); await pg.click('#mmSend'); await sleep(300); await typeIn('#mmCode', '123456'); await pg.click('#mmVerify'); await sleep(600);
   ok(/no está autorizado/.test(await gateText()), 'usuario no autorizado: se cierra la sesión'); await shot('04-intruso-rechazado');
   ok(!(await pg.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('fake-auth:') && localStorage.getItem(k)))), 'no queda sesión del intruso');
   await pg.click('#mmOk'); await sleep(800);
   /* correo que no existe: no se crea cuenta */
-  await typeIn('#mmEmail', 'nuevo@ejemplo.test'); await pg.click('#mmSend'); await sleep(300); ok(/No se pudo enviar el código/.test(await gateText()), 'correo sin usuario: no envía código ni crea cuenta');
+  await typeIn('#mmEmail', 'nuevo@ejemplo.test'); await pg.evaluate(() => { const d = document.getElementById('mmOtp'); if (d) d.open = true; }); await pg.click('#mmSend'); await sleep(300); ok(/No se pudo enviar el código/.test(await gateText()), 'correo sin usuario: no envía código ni crea cuenta');
   ok(await pg.evaluate(() => window.__otpOptions && window.__otpOptions.shouldCreateUser === false), 'pide el código con shouldCreateUser = false');
-  await typeIn('#mmEmail', 'dueno@ejemplo.test'); await pg.click('#mmSend'); await sleep(300); await typeIn('#mmCode', '000000'); await pg.click('#mmVerify'); await sleep(300);
+  await typeIn('#mmEmail', 'dueno@ejemplo.test'); await pg.evaluate(() => { const d = document.getElementById('mmOtp'); if (d) d.open = true; }); await pg.click('#mmSend'); await sleep(300); await typeIn('#mmCode', '000000'); await pg.click('#mmVerify'); await sleep(300);
   ok(/Código no válido/.test(await gateText()), 'código equivocado rechazado');
   await typeIn('#mmCode', '123456'); await pg.click('#mmVerify'); await sleep(1500);
   ok(!(await pg.$('#mmGate')), 'el propietario entra'); ok(/Todavía no hay datos/.test(await pg.$eval('#view', e => e.textContent)), 'base vacía con botón de importar'); await shot('05-vacio');
@@ -56,6 +62,7 @@ server.listen(0, '127.0.0.1', async () => {
   await pg.evaluate(() => location.hash = 'inicio'); await sleep(800); const home = await pg.$eval('#view', e => e.textContent);
   ok(/ADA/.test(home) && !/Todavía no hay datos/.test(home), 'Inicio muestra los datos importados'); await shot('08-inicio');
   await pg.evaluate(() => location.hash = 'coin-ADA'); await sleep(700); await shot('09-ada');
+  for (const [n, h] of JSON.parse(process.env.EXTRA_ROUTES || '[]')) { await pg.evaluate(x => { location.hash = x; window.scrollTo(0, 0); }, h); await sleep(700); console.log('ruta', n, await shot(n)); }
   /* segunda importación: no duplica */
   await pg.evaluate(() => location.hash = 'datos'); await sleep(400); const in2 = await pg.$('#mmsFile'); await in2.uploadFile(bfile); await pg.click('[data-act="mms-import"]'); await sleep(1200);
   ok(/Importados 0 documentos/.test(await pg.$eval('#mmsOut', e => e.textContent)), 'importar otra vez no duplica');
@@ -63,8 +70,20 @@ server.listen(0, '127.0.0.1', async () => {
   const srvRows = await pg.evaluate(() => Object.values(window.__fakeServer.rows).filter(r => r.owner !== 'uid-dueno').length); ok(srvRows === 0, 'ninguna fila con otro dueño');
   /* recargar conserva la sesión y los datos */
   await pg.reload({ waitUntil: 'load' }); await sleep(1500); ok(!(await pg.$('#mmGate')) && /ADA/.test(await pg.$eval('#view', e => e.textContent)), 'al recargar sigue dentro y con datos');
-  await pg.evaluate(() => location.hash = 'datos'); await sleep(400); await pg.click('[data-act="mms-signout"]'); await sleep(1500);
-  ok(/Entrar/.test(await gateText()), 'cerrar sesión vuelve a Entrar');
+  /* crear contraseña desde la app y entrar con ella (como haría el ícono) */
+  await pg.evaluate(() => location.hash = 'datos'); await sleep(400);
+  await typeIn('#mmsPw1', 'corta'); await typeIn('#mmsPw2', 'corta'); await pg.click('[data-act="mms-pw"]'); await sleep(300);
+  ok(/al menos 10 caracteres/.test(await pg.$eval('#mmsPwOut', e => e.textContent)), 'contraseña corta rechazada');
+  await typeIn('#mmsPw1', 'mi-contraseña-de-prueba'); await typeIn('#mmsPw2', 'otra-contraseña-distinta'); await pg.click('[data-act="mms-pw"]'); await sleep(300);
+  ok(/no son iguales/.test(await pg.$eval('#mmsPwOut', e => e.textContent)), 'contraseñas distintas rechazadas');
+  await typeIn('#mmsPw1', 'mi-contraseña-de-prueba'); await typeIn('#mmsPw2', 'mi-contraseña-de-prueba'); await pg.click('[data-act="mms-pw"]'); await sleep(400);
+  ok(/Contraseña guardada/.test(await pg.$eval('#mmsPwOut', e => e.textContent)), 'contraseña guardada'); await shot('14-contrasena');
+  await pg.$eval('[data-act="mms-signout"]', e => e.click()); await sleep(1500);
+  { const gt = await gateText(); ok(/Entrar/.test(gt), 'cerrar sesión vuelve a Entrar: ' + gt.slice(0, 200) + ' | ' + errs.join(' | ')); } await shot('15-entrar-contrasena');
+  await typeIn('#mmEmail', 'dueno@ejemplo.test'); await typeIn('#mmPw', 'mi-contraseña-de-prueba'); await pg.click('#mmPwGo'); await sleep(1500);
+  ok(!(await pg.$('#mmGate')) && /ADA/.test(await pg.$eval('#view', e => e.textContent)), 'entra con correo y contraseña, sin enlace de correo');
+  await pg.reload({ waitUntil: 'load' }); await sleep(1500); ok(!(await pg.$('#mmGate')), 'al reabrir sigue dentro (sesión guardada)');
+  await pg.evaluate(() => location.hash = 'datos'); await sleep(400); await pg.$eval('[data-act="mms-signout"]', e => e.click()); await sleep(1500);
   ok(!csp.length, 'sin bloqueos de la política de seguridad (CSP): ' + csp.slice(0, 2).join(' | ')); ok(!errs.length, 'sin errores en la consola: ' + errs.slice(0, 3).join(' | '));
   console.log(`${pass} pasos del recorrido correctos, ${fail} fallidos`); await b.close(); server.close(); process.exit(fail ? 1 : 0);
 });

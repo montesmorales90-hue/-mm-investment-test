@@ -57,6 +57,22 @@ function fakeClient(srv, uid, opts) {
   eq(S.validateConfig(U, 'hola').code, 'bad_key', 'rechaza texto cualquiera');
   eq(S.validateConfig(U, jwt({ role: 'authenticated' })).code, 'bad_key', 'rechaza un token de sesión');
 
+  /* configuración fija (app/config.js) */
+  const pub = 'sb_publishable_abcdefghijklmnop';
+  eq(S.resolveConfig({ supabaseUrl: U, supabaseKey: pub }, null).source, 'file', 'usa config.js cuando está completo');
+  eq(S.resolveConfig({ supabaseUrl: U, supabaseKey: pub }, { url: 'https://otro-proyecto.supabase.co', key: pub }).cfg.url, U, 'config.js manda sobre lo guardado en el aparato');
+  eq(S.resolveConfig({ supabaseUrl: '', supabaseKey: '' }, { url: U, key: pub }).source, 'device', 'config.js vacío: usa lo guardado en el aparato');
+  eq(S.resolveConfig(null, null).cfg, null, 'sin nada: pide Conectar');
+  const sec = S.resolveConfig({ supabaseUrl: U, supabaseKey: jwt({ role: 'service_role', ref: 'abcdefghijklmnopqrst' }) }, null); eq([sec.cfg, sec.fileError], [null, 'secret_key'], 'config.js con service_role: rechazada y avisa');
+  eq(S.resolveConfig({ supabaseUrl: U, supabaseKey: 'sb_secret_abcdefghijklmnop' }, { url: U, key: pub }).fileError, 'secret_key', 'config.js con sb_secret_: rechazada aunque haya otra guardada');
+  eq(S.resolveConfig({ supabaseUrl: U, supabaseKey: 'sb_secret_abcdefghijklmnop' }, { url: U, key: pub }).source, 'device', '…y sigue con la clave pública del aparato');
+  eq(S.resolveConfig(null, { url: U, key: 'sb_secret_abcdefghijklmnop' }).cfg, null, 'clave secreta guardada en el aparato: tampoco se usa');
+  /* contraseña nueva */
+  eq(S.checkNewPassword('corta', 'corta'), 'pw_short', 'contraseña corta');
+  eq(S.checkNewPassword(' espacio-al-inicio', ' espacio-al-inicio'), 'pw_spaces', 'sin espacios al borde');
+  eq(S.checkNewPassword('una-contraseña-larga', 'otra-contraseña-larga'), 'pw_mismatch', 'deben coincidir');
+  eq(S.checkNewPassword('una-contraseña-larga', 'una-contraseña-larga'), null, 'contraseña válida');
+
   /* rutas */
   eq(S.splitPath('ds/base2027/txns/tx-1'), { coll: 'ds/base2027/txns', id: 'tx-1' }, 'ruta de conjunto');
   eq(S.splitPath('config/app'), { coll: 'config', id: 'app' }, 'ruta superior');
