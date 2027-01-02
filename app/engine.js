@@ -693,6 +693,50 @@
     ];
     return { goal, rows: rows.map(r => Object.assign(r, { pct: pct(r.value) })) };
   }
-  const API = { splitExact, reserveMode, compute, ledger, timeline, planProgress, audit, validate, fingerprint, museKey, importKey, toCSV, fromCSV, effective, reversedSet, txTotal, fnv, localDay, addDays, diffDays, TYPES, CSV_HEAD, planAlloc, splitCents, normDate, tranches, distributeProfit, reserves, latestAnalysis, authorized, strategyStats, expansionFund, liquidity, simulate, liveList, processInbox, MUSE_TYPES, findHeaderRow, isUSD, latestSnapshot, reconcileSnapshot, goalStatus, journal, baseSummary, goalIndicators, coinSummary };
+
+  /* 0.9.5 · Bloque MMI1: movimientos que Claude prepara desde los correos de Crypto.com; el dueño los pega y los registra con su propia sesión.
+     MMI1|semana=AAAA-MM-DD|n=N
+     tipo|fecha|moneda|cantidad|total_usd|comision_usd|pago|orden|nota      (una línea por movimiento)
+     FIN|<comprobación de 16 hex = fnv de las líneas anteriores unidas con \n> */
+  const MMI1_TYPES = { deposito: 'deposit', compra: 'buy', venta: 'sell', retiro: 'withdraw' };
+  const MMI1_PAY = { usdt: 'reserve', tarjeta: 'external', '': '' };
+  const mmi1Clean = v => String(v == null ? '' : v).replace(/[|\r\n]/g, ' ').trim();
+  const mmi1Num = v => { const s = String(v == null ? '' : v).trim(); if (s === '') return 0; return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+  function mmi1Key(orden) { const c = cleanRef(orden); return c ? 'cdc-' + c : null; }
+  function mmi1Build(items, meta) {
+    const lines = ['MMI1|semana=' + mmi1Clean((meta && meta.week) || '') + '|n=' + items.length];
+    for (const it of items) lines.push([it.tipo, it.fecha, String(it.moneda || '').toUpperCase(), it.cantidad == null ? '' : it.cantidad, it.total == null ? '' : it.total, it.comision == null ? '' : it.comision, it.pago || '', it.orden, it.nota || ''].map(mmi1Clean).join('|'));
+    return lines.join('\n') + '\nFIN|' + fnv(lines.join('\n'));
+  }
+  function mmi1Parse(text) {
+    const raw = String(text || '').replace(/^\uFEFF/, '').replace(/[\u00a0\u2028\u2029]/g, ' ').split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^```/.test(l));
+    const a = raw.findIndex(l => /^MMI1\|/.test(l)); const b = raw.findIndex((l, i) => i > a && /^FIN\|/.test(l));
+    if (a < 0) return { ok: false, error: 'no_block', items: [] };
+    if (b < 0) return { ok: false, error: 'no_end', items: [] };
+    const lines = raw.slice(a, b); const sum = raw[b].split('|')[1] || '';
+    if (fnv(lines.join('\n')) !== sum.trim().toLowerCase()) return { ok: false, error: 'checksum', items: [] };
+    const head = {}; lines[0].split('|').slice(1).forEach(kv => { const i = kv.indexOf('='); if (i > 0) head[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); });
+    const body = lines.slice(1); if (String(body.length) !== String(head.n)) return { ok: false, error: 'count', items: [], week: head.semana || '' };
+    const items = []; const seen = new Set();
+    body.forEach((l, i) => {
+      const f = l.split('|'); const errs = []; if (f.length < 8 || f.length > 9) { items.push({ line: i + 1, errors: ['fields'], raw: l }); return; }
+      const [tipo, fecha, moneda, cant, tot, com, pago, orden, nota] = f.map(x => x.trim());
+      const type = MMI1_TYPES[deacc(tipo)]; if (!type) errs.push('type');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) errs.push('date');
+      const qty = mmi1Num(cant), total = mmi1Num(tot), fee = mmi1Num(com); if ([qty, total, fee].some(x => isNaN(x) || x < 0)) errs.push('number');
+      const pay = MMI1_PAY[deacc(pago)]; if (pay === undefined) errs.push('pago');
+      const id = mmi1Key(orden); if (!id) errs.push('orden'); else if (seen.has(id)) errs.push('dup_in_block'); if (id) seen.add(id);
+      const asset = String(moneda || '').toUpperCase(); if (!/^[A-Z0-9]{2,12}$/.test(asset)) errs.push('asset');
+      const t = { id, type, asset, date: fecha, status: 'confirmed', ref: String(orden || '').slice(0, 80), note: String(nota || '').slice(0, 160), source: 'claude', createdBy: 'claude-paste', evidence: { source: 'Correo de Crypto.com (preparado por Claude)' } };
+      if (type === 'deposit') { if (!isUSD(asset)) errs.push('asset'); if (qty > 0) t.qty = qty; t.total = total; if (pay === 'reserve') errs.push('pago'); }
+      else if (type === 'withdraw') { if (isUSD(asset)) t.total = total; else t.qty = qty; }
+      else { t.qty = qty; t.total = total; if (qty > 0 && total > 0) t.price = Number((total / qty).toPrecision(10)); if (type === 'buy' && pay === 'external') t.funding = 'external'; if (type === 'sell' && pay === 'external') errs.push('pago'); }
+      if (fee > 0) t.fee = r2(fee);
+      if (!errs.length) errs.push(...validate(t));
+      items.push(errs.length ? { line: i + 1, errors: errs, raw: l } : { line: i + 1, errors: [], txn: t });
+    });
+    return { ok: true, week: head.semana || '', items, valid: items.filter(x => x.txn).map(x => x.txn), invalid: items.filter(x => !x.txn) };
+  }
+  const API = { mmi1Parse, mmi1Build, mmi1Key, splitExact, reserveMode, compute, ledger, timeline, planProgress, audit, validate, fingerprint, museKey, importKey, toCSV, fromCSV, effective, reversedSet, txTotal, fnv, localDay, addDays, diffDays, TYPES, CSV_HEAD, planAlloc, splitCents, normDate, tranches, distributeProfit, reserves, latestAnalysis, authorized, strategyStats, expansionFund, liquidity, simulate, liveList, processInbox, MUSE_TYPES, findHeaderRow, isUSD, latestSnapshot, reconcileSnapshot, goalStatus, journal, baseSummary, goalIndicators, coinSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MMEngine = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -244,3 +244,74 @@ nav.tabs a{color:#7A7A85!important;background:transparent!important}nav.tabs a[a
 
 /* 0.9.2 · Inicio: cuatro recuadros (invertido desde siempre, costo de tus monedas, liquidez, no realizada) */
 .tiles3.tiles4{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.blue{background:#2563EB}
+
+/* ==================== 0.9.4 · Pantallas compactas (pedido del propietario, 2 ene 2027): todo cabe en la pantalla del iPhone con menos desplazamiento ==================== */
+body{font-size:14px}
+main{padding:10px 12px calc(84px + var(--safeB))}
+.band{margin:-10px -12px 10px;padding:4px 12px 12px;border-radius:0 0 22px 22px}
+.head{margin:2px 2px 10px}.head h1{font-size:22px;line-height:1.15}.head p{font-size:12px;margin-top:1px}
+.band .head{margin-bottom:8px}
+.stack{gap:8px}.cols{gap:8px}.g2{gap:8px}.sec{margin:12px 2px 6px}.sec h2{font-size:15px}
+.card{padding:10px 12px;border-radius:16px!important}
+.ct{font-size:13px;margin-bottom:6px;gap:8px}.ct svg{width:15px;height:15px;padding:5px;border-radius:8px}
+svg.i{width:18px;height:18px}
+.kpi{padding:9px 11px;border-radius:14px!important}.kpi .k{font-size:10px;letter-spacing:.05em}.kpi .k svg{width:13px;height:13px}.kpi .v{font-size:17px;margin-top:3px}.kpi .s{font-size:11px;margin-top:1px}
+.hero,.hero.card-gold{padding:11px 14px 10px!important;border-radius:18px!important;gap:2px;box-shadow:0 10px 24px rgba(184,134,42,.28)!important}
+.hero::after{width:130px;height:130px;right:-45px;top:-45px}
+.hero .lbl{font-size:10.5px}.hero .lbl svg{width:13px;height:13px}.hero .big{font-size:30px!important;margin:0}
+.hero .pill{font-size:11.5px;padding:2px 8px}.hero .heroSpark{height:30px;margin:3px 0 0}.hero .sub.mute{font-size:11.5px}.hero .msg{font-size:12px;padding:6px 8px}
+.tiles3{gap:7px}.tile{border-radius:14px;padding:8px 10px}.tile .t{font-size:10.5px}.tile b{font-size:15px;margin-top:2px}.tile .s{font-size:10px;margin-top:1px}
+.dn{gap:12px}.dnw b{font-size:15px}.dnw span{font-size:10px}.leg{gap:3px}.leg div{font-size:12px;gap:6px}.leg i{width:8px;height:8px}
+.list{gap:0}
+.item{grid-template-columns:32px minmax(0,1fr) auto;gap:10px;padding:7px 2px}
+.item .t{font-size:13.5px}.item .d{font-size:11.5px;margin-top:0}.item .r b{font-size:13.5px}.item .r .mute{font-size:11px}
+.item .coin{width:32px;height:32px;font-size:9.5px}
+.item.coinrow{grid-template-columns:32px minmax(0,1fr) 52px auto;gap:10px}.item.coinrow .r{min-width:74px}.item.coinrow .r .pill{margin-top:2px;padding:1px 6px;font-size:10.5px}
+.spark{width:52px;height:22px}
+@media (max-width:400px){.item.coinrow{grid-template-columns:32px minmax(0,1fr) auto}}
+.item.navrow{grid-template-columns:28px minmax(0,1fr) 14px}.item.navrow .coin.nav{width:28px;height:28px;border-radius:9px}.item.navrow .coin.nav svg{width:15px;height:15px}.item.navrow .r svg{width:14px;height:14px}
+.card.nav{margin-top:8px;padding-top:2px;padding-bottom:2px}
+/* Inicio: accesos en cuadrícula de dos columnas */
+.card.navgrid{padding:6px}.card.navgrid .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.card.navgrid .item.navrow{grid-template-columns:26px minmax(0,1fr);gap:7px;padding:7px 8px;border:0;border-radius:12px;background:var(--surf)}
+.card.navgrid .item.navrow .r{display:none}.card.navgrid .item.navrow .coin.nav{width:26px;height:26px;background:var(--card)}
+.card.navgrid .item .t{font-size:12.5px;white-space:normal;line-height:1.2}.card.navgrid .item .d{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{gap:6px;padding:0 0 2px}.chips button{min-height:32px;padding:5px 11px;font-size:12.5px}
+label.f input,label.f select{min-height:38px;padding:7px 11px}
+.btn{min-height:38px;padding:8px 14px;border-radius:12px}.btn.sm{min-height:32px;padding:5px 11px;font-size:12.5px}.btn.icon{width:36px;height:36px}
+.banner{padding:8px 11px;font-size:12.5px;border-radius:14px;gap:8px}.banner svg{width:16px;height:16px}
+.tag{font-size:10.5px;padding:2px 7px}
+.kv{font-size:13px;gap:5px 10px}
+.msg{font-size:12.5px;padding:8px 10px}
+.menu{gap:6px}.menu .card{padding:10px 12px}
+.foot{font-size:10.5px;text-align:center;margin:12px 0 0}
+/* barra inferior y cabecera más bajas */
+.top{min-height:0;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}
+.top .back,.top .tbtn{width:34px;height:34px;min-height:34px}.top .chip{font-size:10.5px;padding:2px 7px}.logo{width:28px;height:28px;font-size:11px}
+nav.tabs{padding:4px 4px calc(6px + var(--safeB))!important;border-radius:20px 20px 0 0!important}
+nav.tabs a{min-height:44px;font-size:10px;border-radius:14px}nav.tabs a svg{width:20px;height:20px}
+nav.tabs a[aria-current=page]::before{top:3px}
+.fab{width:48px;height:48px;bottom:calc(66px + var(--safeB))}
+/* ficha de moneda */
+.coinband .cv .big{font-size:28px}.chartw,.areach{height:110px}.acts{gap:6px}.act i{width:42px;height:42px;border-radius:14px}.act i svg{width:18px;height:18px}.act{font-size:11px}
+@media(min-width:900px){main{padding:16px 22px}.band{margin:-16px -22px 12px;padding:8px 22px 14px}}
+/* 0.9.4 · ajuste fino: filas de una línea de valor, menos alto de línea */
+.item .t,.item .d,.item .r b,.item .r .mute{line-height:1.25}
+.item.coinrow{padding:6px 2px}.item.coinrow .r{flex-direction:row;align-items:center;gap:6px}.item.coinrow .r .pill{margin-top:0}
+.kpi .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}.kpi .v{line-height:1.15}.kpi .s{line-height:1.2}
+.hero .heroSpark{display:none}
+.hero .big{line-height:1.1}.hero .sub.mute{margin-top:4px}
+.tile{padding:7px 9px}.tile .t,.tile .s{line-height:1.2}.tile b{line-height:1.15}
+.dnw svg{width:74px;height:74px}.dn{gap:10px}.leg{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}.leg div{font-size:11.5px;line-height:1.25}
+.donutcard .ct{margin-bottom:4px}
+.card.navgrid .item.navrow{padding:6px 7px}.card.navgrid .item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.top{padding-top:calc(4px + env(safe-area-inset-top,0px));padding-bottom:4px}.top .back,.top .tbtn{width:32px;height:32px;min-height:32px;border-radius:11px}
+.head h1{font-size:21px}
+.foot{font-size:10px;line-height:1.3;margin-top:8px}
+.item.coinrow{padding:4px 2px}.item .coin{width:30px;height:30px}.item.coinrow{grid-template-columns:30px minmax(0,1fr) 52px auto}
+@media (max-width:400px){.item.coinrow{grid-template-columns:30px minmax(0,1fr) auto}}
+.item .t,.item .d{line-height:1.2}
+.card>.ct:first-child{margin-bottom:2px}
+.head:has(.btn.icon){margin-bottom:6px}
+.card.navgrid .item .t{display:block}
+.head a.btn{text-decoration:none}

@@ -9,8 +9,7 @@ const fake = fs.readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
   if (p.startsWith('/vendor/supabase')) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(fake); }
-  /* El recorrido no usa el app/config.js real: sirve uno vacío, salvo que MMI_E2E_CONFIG diga otro. Así nunca toca el proyecto verdadero. */
-  if (p === '/app/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(process.env.MMI_E2E_CONFIG || "self.MMI_CONFIG = { supabaseUrl: '', supabaseKey: '' };"); }
+  if (p === '/app/config.js' && process.env.MMI_E2E_CONFIG) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(process.env.MMI_E2E_CONFIG); }
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
@@ -69,6 +68,23 @@ server.listen(0, '127.0.0.1', async () => {
   ok(/Importados 0 documentos/.test(await pg.$eval('#mmsOut', e => e.textContent)), 'importar otra vez no duplica');
   const lsKeys = await pg.evaluate(() => Object.keys(localStorage)); ok(!lsKeys.includes('mmi.local.v1'), 'los datos financieros no se guardan en el aparato (solo en Supabase): ' + lsKeys.join(','));
   const srvRows = await pg.evaluate(() => Object.values(window.__fakeServer.rows).filter(r => r.owner !== 'uid-dueno').length); ok(srvRows === 0, 'ninguna fila con otro dueño');
+  /* 0.9.5 · Pendientes de Claude: pegar un bloque MMI1, revisar y registrar con la sesión del propietario; no repite; bloque alterado se rechaza */
+  { const E = require(path.join(root, 'app', 'engine.js'));
+    const blk = E.mmi1Build([{ tipo: 'deposito', fecha: '2027-01-02', moneda: 'USDT', cantidad: 61.07, total: 65, comision: 0.93, pago: 'tarjeta', orden: 'E2E-DEP-1', nota: 'Compra semanal' }, { tipo: 'compra', fecha: '2027-01-02', moneda: 'ADA', cantidad: 25, total: 10, comision: 0.04, pago: 'usdt', orden: 'E2E-BUY-1' }], { week: '2027-01-02' });
+    await pg.evaluate(() => location.hash = 'movimientos'); await sleep(500); ok(!!(await pg.$('a[href="#movimientos--claude"]')), 'Movimientos tiene el botón «De Claude»');
+    await pg.evaluate(() => location.hash = 'movimientos--claude'); await sleep(500); ok(/Pendientes de Claude/.test(await pg.$eval('#view', e => e.textContent)), 'abre Pendientes de Claude');
+    let viaClip = false; try { await b.defaultBrowserContext().overridePermissions(base.replace(/\/$/, ''), ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']); await pg.bringToFront(); await pg.evaluate(async t => { await navigator.clipboard.writeText(t); }, blk); await pg.$eval('[data-act="mmipaste"]', e => e.click()); await sleep(500); viaClip = /nuevos/.test(await pg.$eval('#mmiOut', e => e.textContent)); } catch (e) { viaClip = false; }
+    if (!viaClip) { await pg.$eval('#mmiText', (e, v) => { e.value = v; }, blk); await pg.$eval('[data-act="mmian"]', e => e.click()); await sleep(300); }
+    console.log('Pegar desde el portapapeles:', viaClip ? 'sí' : 'no disponible aquí (pegado a mano)');
+    let mo = await pg.$eval('#mmiOut', e => e.textContent); ok(/2 nuevos · 0 ya registrados/.test(mo), 'revisión: 2 nuevos: ' + mo.slice(0, 80)); await shot('15-claude-revisar');
+    await pg.$eval('[data-act="mmireg"]', e => e.click()); await sleep(900); mo = await pg.$eval('#mmiOut', e => e.textContent); ok(/Registrados 2/.test(mo), 'registra los 2: ' + mo);
+    const rows = await pg.evaluate(() => JSON.stringify(Object.values(window.__fakeServer.rows))); ok(rows.includes('cdc-E2E-DEP-1') && rows.includes('cdc-E2E-BUY-1'), 'quedan guardados en la base con su número de orden');
+    ok(await pg.evaluate(() => Object.values(window.__fakeServer.rows).every(r => r.owner === 'uid-dueno')), 'guardados con la sesión del propietario');
+    await pg.$eval('#mmiText', (e, v) => { e.value = v; }, blk); await pg.$eval('[data-act="mmian"]', e => e.click()); await sleep(300); mo = await pg.$eval('#mmiOut', e => e.textContent);
+    ok(/0 nuevos · 2 ya registrados/.test(mo) && !(await pg.$('[data-act="mmireg"]')), 'pegar otra vez no repite: ' + mo.slice(0, 60));
+    await pg.$eval('#mmiText', (e, v) => { e.value = v; }, blk.replace('61.07', '71.07')); await pg.$eval('[data-act="mmian"]', e => e.click()); await sleep(300); mo = await pg.$eval('#mmiOut', e => e.textContent);
+    ok(/comprobación no coincide/.test(mo) && !(await pg.$('[data-act="mmireg"]')), 'bloque alterado: se rechaza y no ofrece Registrar');
+    await pg.evaluate(() => location.hash = 'movimientos'); await sleep(500); const mv = await pg.$eval('#view', e => e.textContent); ok(/Claude/.test(mv), 'los movimientos aparecen marcados como de Claude'); await shot('16-claude-en-movimientos'); }
   /* recargar conserva la sesión y los datos */
   await pg.reload({ waitUntil: 'load' }); await sleep(1500); ok(!(await pg.$('#mmGate')) && /ADA/.test(await pg.$eval('#view', e => e.textContent)), 'al recargar sigue dentro y con datos');
   /* crear contraseña desde la app y entrar con ella (como haría el ícono) */

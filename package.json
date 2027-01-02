@@ -5,7 +5,7 @@
   "description": "MM Investment (TEST): PWA privada de inversiones con Supabase. Sin datos financieros en el repositorio.",
   "license": "UNLICENSED",
   "scripts": {
-    "test": "node tests/engine.test.js && node tests/sim-node-check.js && node tests/store.test.js && node tests/reserves-usdt.test.js && node tests/rls.pglite.test.mjs",
+    "test": "node tests/engine.test.js && node tests/sim-node-check.js && node tests/store.test.js && node tests/reserves-usdt.test.js && node tests/mmi1.test.js && node tests/rls.pglite.test.mjs",
     "test:browser": "cd tests/tools && npm install --no-audit --no-fund && cd ../.. && node tests/tools/e2e-supabase-mock.js /tmp/mmi-e2e dark"
   },
   "devDependencies": {
