@@ -9,7 +9,8 @@ const fake = fs.readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
   if (p.startsWith('/vendor/supabase')) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(fake); }
-  if (p === '/app/config.js' && process.env.MMI_E2E_CONFIG) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(process.env.MMI_E2E_CONFIG); }
+  /* El recorrido no usa el app/config.js real: sirve uno vacío, salvo que MMI_E2E_CONFIG diga otro. Así nunca toca el proyecto verdadero. */
+  if (p === '/app/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(process.env.MMI_E2E_CONFIG || "self.MMI_CONFIG = { supabaseUrl: '', supabaseKey: '' };"); }
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
